@@ -36,6 +36,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       REDIS_URL: redis://redis:6379/0
       CLIENT_ORIGINS: ${CLIENT_ORIGINS}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-60}
     depends_on:
       database:
         condition: service_healthy

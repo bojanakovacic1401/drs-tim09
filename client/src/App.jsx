@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getHealth } from './services/healthService';
+import AuthPanel from './components/AuthPanel';
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -23,9 +24,10 @@ export default function App() {
 
   return (
     <main>
-      <p className="eyebrow">DRS 2026/2027 · Etapa 1</p>
+      <p className="eyebrow">DRS 2026/2027 · Etapa 2</p>
       <h1>Planinarske staze i usponi</h1>
-      <p>Osnovna arhitektura platforme</p>
+      <p>Registracija i prijava na platformu</p>
+      <AuthPanel />
       <section>
         <h2>Status sistema</h2>
         <div className="status"><span>Client</span><strong className="up">Dostupan</strong></div>

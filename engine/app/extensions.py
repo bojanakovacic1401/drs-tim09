@@ -1,4 +1,5 @@
 from flask_sqlalchemy import SQLAlchemy
+from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 from flask_socketio import SocketIO
 from redis import Redis
@@ -6,6 +7,7 @@ from redis import Redis
 
 db = SQLAlchemy()
 migrate = Migrate()
+jwt = JWTManager()
 socketio = SocketIO(async_mode='threading')
 
 

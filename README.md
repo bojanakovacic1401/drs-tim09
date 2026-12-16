@@ -1,20 +1,21 @@
 # Platforma za razmenu planinarskih staza i uspona
 
-DRS 2026/2027 — etapa 1/10. Ovaj paket sadrži početnu infrastrukturu, bez registracije, korisničkih modela, JWT-a ili poslovne logike. Socket.IO je konfigurisan, ali nema aplikacionih događaja.
+DRS 2026/2027 — etapa 2/10. Početna infrastruktura i autentifikacija. Socket.IO je konfigurisan, ali nema aplikacionih događaja.
 
 ## Pokretanje (Windows PowerShell, Docker Desktop)
 
 U direktorijumu projekta:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Podesi JWT_SECRET_KEY u .env pre pokretanja.
 docker compose up --build -d
 docker compose ps
 docker compose logs engine --tail 50
 Invoke-RestMethod http://localhost:5000/api/health
 ```
 
-Otvori http://localhost:5173. Engine treba da vrati HTTP 200 i `status: ok` ako su baza i Redis dostupni. HTTP 503 znači da je najmanje jedna zavisnost nedostupna. UI je dijagnostički ekran, ne finalna početna stranica.
+Otvori http://localhost:5173. Engine treba da vrati HTTP 200 i `status: ok` ako su baza i Redis dostupni. HTTP 503 znači da je najmanje jedna zavisnost nedostupna. UI sadrži forme za autentifikaciju i dijagnostički ekran, ne finalnu početnu stranicu.
 
 Provera pada Redis-a (samo razvojno):
 
@@ -35,6 +36,7 @@ U `engine` direktorijumu:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m flask --app run:app init-db
 .\.venv\Scripts\python.exe run.py
 ```
 
@@ -45,7 +47,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Koristi `.env` iz korena projekta. Engine lokalno pristupa bazi na portu 5433, Redis-u na 6380. Docker Engine koristi imena servisa i interne portove 5432/6379. Ne pokretati lokalni Engine/Client istovremeno sa njihovim kontejnerima na istim portovima.
+Koristi `.env` iz korena projekta. Engine lokalno pristupa bazi na portu 5434, Redis-u na 6380. Docker Engine koristi imena servisa i interne portove 5432/6379. Ne pokretati lokalni Engine/Client istovremeno sa njihovim kontejnerima na istim portovima.
 
 ## Struktura
 
@@ -60,6 +62,16 @@ Koristi `.env` iz korena projekta. Engine lokalno pristupa bazi na portu 5433, R
 
 Za test preko drugog računara koristi IP hosta na portu 5173 i dozvoli ga u firewall-u. Za budući Socket.IO dodaj stvarni origin klijenta u CLIENT_ORIGINS. Ovaj razvojni režim nije produkcijski. Lozinka u .env.example je samo lokalni primer; promeni je pre deljenja ili deployment-a. Portovi baze i Redis-a su vezani za localhost.
 
-## Sledeća etapa
+## Etapa 2 (20%) – autentifikacija
 
-User model, migracija baze, registracija, hešovanje lozinki, JWT, tri neuspešne prijave u Redis-u i odjava sa blacklistom. Nema tabela korisnika u ovoj etapi.
+Za prelazak sa etape 1 zadržati postojeći `.env` i dodati `JWT_SECRET_KEY` (nasumična tajna od najmanje 32 bajta) i `JWT_ACCESS_MINUTES=60`. Port PostgreSQL na hostu je sada 5434, interno 5432. Pokrenuti `docker compose up --build -d`. Tabela `users` se inicijalizuje pri pokretanju Engine-a (`flask --app run:app init-db`); migracije uvodimo pri narednim izmenama šeme. Ne brisati Docker volume.
+
+- POST `/api/auth/register`: registracija, početna uloga HIKER; polja kao u formi.
+- POST `/api/auth/login`: email i password; JWT pristupni token.
+- GET `/api/auth/me`: Authorization: Bearer TOKEN.
+- POST `/api/auth/logout`: Authorization: Bearer TOKEN; Redis blacklist do isteka.
+- Redis: tri neuspešna pokušaja u 15 minuta po normalizovanoj email adresi; blokada od 15 minuta od trećeg pokušaja. Uspešna prijava resetuje brojač. I nepostojeći email se broji. Redis nedostupan: 503 za operacije koje zavise od njega.
+- Frontend čuva token u sessionStorage (lokalni prototip, zaštita od XSS ostaje obavezna).
+- `docker compose exec engine python -m unittest discover -s tests -v` pokreće validacione i integracione testove na lokalnoj PostgreSQL/Redis bazi. Koristi privremene korisnike, briše ih na kraju. Logout blacklist test tokeni ističu automatski.
+
+Nema još upravljanja ulogama, izmene profila, staza niti administratorskog UI-ja. Procenat je razvojna etapa, ne ocena.
