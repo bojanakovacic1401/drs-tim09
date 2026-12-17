@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 from app.extensions import jwt
 from app.repositories.user_repository import UserRepository
-from app.services.auth_service import AuthService, AuthError, redis_client
+from app.services.auth_service import AuthService, AuthError, redis_client, token_credential
 
 
 auth_bp = Blueprint('auth', __name__)
@@ -24,6 +24,22 @@ def auth_error(error):
 @jwt.token_in_blocklist_loader
 def token_revoked(header, payload):
     return bool(redis_client().exists(f"auth:blacklist:{payload['jti']}"))
+
+
+@jwt.user_lookup_loader
+def lookup_user(header, payload):
+    try:
+        user = UserRepository.by_id(int(payload['sub']))
+    except (ValueError, TypeError, KeyError):
+        return None
+    if user and payload.get('credential') == token_credential(user):
+        return user
+    return None
+
+
+@jwt.user_lookup_error_loader
+def missing_user(header, payload):
+    return jsonify(message='Sesija više nije važeća. Prijavite se ponovo.'), 401
 
 
 @jwt.revoked_token_loader

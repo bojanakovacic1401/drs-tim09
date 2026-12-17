@@ -16,3 +16,12 @@ class UserRepository:
         db.session.add(user)
         db.session.commit()
         return user
+
+    @staticmethod
+    def all():
+        return db.session.scalars(db.select(User).order_by(User.id)).all()
+
+    @staticmethod
+    def lock(user_id):
+        return db.session.scalar(db.select(User).where(User.id == user_id).with_for_update()
+                                 .execution_options(populate_existing=True))

@@ -14,3 +14,17 @@ input, select { padding: 10px; width: 100%; font: inherit; border: 1px solid #bc
 .tabs { display: flex; gap: 10px; }
 .tabs button { margin-top: 0; }
 .secondary { background: #e6ede7; color: #235b42; }
+.workspace { border-top: 1px solid #d7e1d7; margin-top: 22px; padding-top: 16px; }
+.profile-heading { display: flex; align-items: center; gap: 16px; }
+.profile-heading h3, .profile-heading p { margin: 3px 0; }
+.avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+.avatar.placeholder { display: grid; place-items: center; background: #dce9dc; font-weight: 700; font-size: 23px; }
+details, .subsection, .request-card { margin-top: 15px; padding: 15px; background: #f5f8f4; border: 1px solid #dce6dc; border-radius: 8px; }
+summary { cursor: pointer; font-weight: 600; }
+details form, .profile-form { margin-top: 16px; }
+textarea { width: 100%; min-height: 70px; padding: 10px; font: inherit; border: 1px solid #bccbc0; border-radius: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.danger { background: #963c35; }
+.compact { margin-top: 0; align-self: center; }
+.subsection button + button { margin-left: 10px; }
+.status > div { overflow-wrap: anywhere; }

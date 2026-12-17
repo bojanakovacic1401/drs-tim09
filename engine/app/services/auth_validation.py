@@ -10,7 +10,7 @@ def normalize_email(value):
     if not isinstance(value, str):
         raise ValueError('Unesite ispravan email.')
     email = value.strip().lower()
-    if len(email) > 254 or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
+    if len(email) > 254 or not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", email):
         raise ValueError('Unesite ispravan email.')
     return email
 

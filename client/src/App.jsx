@@ -24,9 +24,9 @@ export default function App() {
 
   return (
     <main>
-      <p className="eyebrow">DRS 2026/2027 · Etapa 2</p>
+      <p className="eyebrow">DRS 2026/2027 · Etapa 3</p>
       <h1>Planinarske staze i usponi</h1>
-      <p>Registracija i prijava na platformu</p>
+      <p>Korisnički nalozi i zahtevi za autore</p>
       <AuthPanel />
       <section>
         <h2>Status sistema</h2>

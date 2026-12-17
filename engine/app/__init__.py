@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, jsonify
 from flask_cors import CORS
 from app.config import load_config
 from app.extensions import db, migrate, socketio, init_redis, jwt
@@ -20,8 +20,30 @@ def create_app():
     from app.blueprints.auth.routes import auth_bp
     from app.models import User
     from redis.exceptions import RedisError
-    from flask import jsonify
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
+
+    from app.blueprints.users.routes import users_bp
+    from app.blueprints.admin.routes import admin_bp
+    from app.blueprints.admin.socket_events import register_socket_events
+    from app.services.auth_service import AuthError
+    from app.commands import create_admin
+    app.register_blueprint(users_bp, url_prefix='/api/users')
+    app.register_blueprint(admin_bp, url_prefix='/api/admin')
+    register_socket_events()
+    app.cli.add_command(create_admin)
+    app.config['MAX_CONTENT_LENGTH'] = 6 * 1024 * 1024
+
+    @app.errorhandler(ValueError)
+    def bad_value(error):
+        return jsonify(message=str(error)), 400
+
+    @app.errorhandler(AuthError)
+    def denied(error):
+        return jsonify(message=str(error)), error.status
+
+    @app.errorhandler(413)
+    def too_large(error):
+        return jsonify(message='Fajl je prevelik.'), 413
 
     @app.errorhandler(RedisError)
     def redis_unavailable(error):

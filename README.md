@@ -1,77 +1,155 @@
 # Platforma za razmenu planinarskih staza i uspona
+DRS 2026/2027 — etapa 3/10 (30%). Nadogradnja prethodnih 10% i 20%.
 
-DRS 2026/2027 — etapa 2/10. Početna infrastruktura i autentifikacija. Socket.IO je konfigurisan, ali nema aplikacionih događaja.
+## Brzo pokretanje (Windows PowerShell + Docker Desktop)
 
-## Pokretanje (Windows PowerShell, Docker Desktop)
+Ako već imaš prethodnu verziju, kopiraj sadržaj ovog direktorijuma preko nje,
+uz zamenu fajlova. Zadrži svoj `.git` i postojeći `.env`. Nemoj koristiti
+`docker compose down -v` — to briše trajne podatke.
 
-U direktorijumu projekta:
+Ako pokrećeš od nule:
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-# Podesi JWT_SECRET_KEY u .env pre pokretanja.
+Copy-Item .env.example .env
+```
+
+U .env podesi sopstvenu nasumičnu JWT_SECRET_KEY umesto primer vrednosti.
+Ako prelaziš sa 20%, zadrži postojeće vrednosti. Nova SMTP polja nisu obavezna:
+Compose podrazumevano koristi lokalni Mailpit.
+
+```powershell
 docker compose up --build -d
 docker compose ps
-docker compose logs engine --tail 50
-Invoke-RestMethod http://localhost:5000/api/health
 ```
 
-Otvori http://localhost:5173. Engine treba da vrati HTTP 200 i `status: ok` ako su baza i Redis dostupni. HTTP 503 znači da je najmanje jedna zavisnost nedostupna. UI sadrži forme za autentifikaciju i dijagnostički ekran, ne finalnu početnu stranicu.
+- Client: http://localhost:5173
+- Engine health: http://localhost:5000/api/health
+- PostgreSQL: 127.0.0.1:5434 (unutrašnji port ostaje 5432)
+- Redis: 127.0.0.1:6380
+- Mailpit: http://localhost:8025 (opciono promeni MAILPIT_PORT u .env ako je port zauzet)
 
-Provera pada Redis-a (samo razvojno):
+Četiri glavne komponente ostaju iste (Client, Engine, PostgreSQL, Redis).
+Engine sada ima dodatni nezavisni proces `email_worker`. Mailpit je lokalni
+razvojni SMTP servis, samo za proveru sadržaja mejlova bez stvarnog slanja.
+
+Nove tabele `profile_images`, `author_requests` i `email_notifications` se
+kreiraju automatski kroz postojeću inicijalizaciju `db.create_all()`.
+Tabela `users` ostaje ista; nema brisanja ili migracije postojećih podataka.
+Prvi JWT tokeni iz etape 20% više nisu važeći zbog provere promene lozinke;
+samo se prijavi ponovo.
+
+## Kreiranje administratora
+
+Registracija preko UI-ja uvek daje ulogu HIKER. Administrator se kreira
+posebno, iz Engine kontejnera:
 
 ```powershell
-docker compose stop redis
-# osveži status na UI-ju: Redis treba da bude nedostupan
-docker compose start redis
-# kada Redis ponovo postane dostupan, osveži status
+docker compose exec engine flask --app run:app create-admin --email admin@planine.test
 ```
 
-Zaustavljanje: `docker compose down` (bez `-v`, da se sačuvaju podaci).
+Unesi i potvrdi novu lozinku (minimum 8 znakova, unos je skriven).
+Ne koristi email već postojećeg korisnika. Komanda kreira poseban admin nalog
+sa početnim profilnim podacima koji mogu da se izmene. Ne promoviše
+postojećeg korisnika i nema podrazumevanu administratorsku lozinku.
 
-## Alternativno: lokalni Engine sa venv i lokalni Client
+## Demonstracija na odbrani – korisnici i uloge
 
-Pokreni samo bazu i Redis u Docker-u: `docker compose up -d database redis`.
-U `engine` direktorijumu:
+1. Otvori dve odvojene kartice (ili privatni prozor).
+2. U jednoj se prijavi kao administrator, u drugoj registruj planinara i prijavi se.
+3. Planinar menja profil ili postavlja sliku (PNG, JPEG, WebP, najviše 5 MB).
+4. Planinar šalje zahtev za autora. Administrator dobija signal preko Socket.IO
+   i njegova lista se osvežava bez ručnog refresh-a. Nije moguće imati dva aktivna zahteva.
+5. Administrator bira Odobri ili Odbij (za odbijanje je razlog obavezan).
+6. U prozoru planinara klikni Osveži status da vidiš odgovor i novu ulogu.
+7. Otvori Mailpit na portu 8025; za nekoliko sekundi stiže mejl o odluci.
+   Ovo je lokalni inbox, ne stvarno slanje na korisničku adresu.
+8. Administrator može obrisati nalog planinara ili autora. Nalog administratora
+   ne briše se preko panela. Brisanje automatski uklanja profilnu sliku,
+   zahteve i sprečava dalje korišćenje postojećeg JWT-a.
+
+Za stvarno slanje mejlova potrebno je podesiti SMTP_HOST, SMTP_PORT, SMTP_FROM,
+SMTP_USERNAME, SMTP_PASSWORD i po potrebi SMTP_TLS=true ili SMTP_SSL=true u .env
+i ponovo pokrenuti worker. U lokalnom razvoju ostavi Mailpit.
+Nikada ne commit-uj .env niti prave lozinke.
+
+## REST API
+
+Svi /api/users i /api/admin endpointovi zahtevaju JWT u Authorization: Bearer TOKEN.
+Admin ruta dodatno proverava aktuelnu ulogu u SQL bazi, ne samo u React-u.
+
+| Metod | Putanja | Funkcija |
+|---|---|---|
+| GET | /api/health | Status PostgreSQL i Redis |
+| POST | /api/auth/register | Registracija |
+| POST | /api/auth/login | Prijava i JWT |
+| GET | /api/auth/me | Podaci prijavljenog korisnika |
+| POST | /api/auth/logout | Odjava i Redis blacklist |
+| PUT | /api/users/me | Izmena svih profilnih polja; email/lozinka traže trenutnu lozinku |
+| GET | /api/users/me/image | Preuzimanje profilne slike |
+| POST | /api/users/me/image | Upload multipart/form-data polje image |
+| DELETE | /api/users/me/image | Uklanjanje slike |
+| GET | /api/users/me/author-requests | Sopstveni zahtevi |
+| POST | /api/users/me/author-requests | Novi zahtev |
+| GET | /api/admin/users | Lista korisnika |
+| DELETE | /api/admin/users/{id} | Brisanje korisnika |
+| GET | /api/admin/author-requests | Lista zahteva; opcioni ?status=PENDING |
+| POST | /api/admin/author-requests/{id}/decision | JSON status APPROVED/REJECTED, reason |
+
+## Organizacija
+
+- `engine/app/models/`: SQLAlchemy modeli (User, ProfileImage, AuthorRequest, EmailNotification).
+- `engine/app/repositories/`: pristup SQL bazi.
+- `engine/app/services/`: validacija, autentifikacija, profili, zahtevi.
+- `engine/app/blueprints/`: REST i Socket.IO.
+- `engine/app/workers/email_worker.py`: proces redno obrađuje SQL outbox.
+- `engine/app/commands.py`: Flask CLI za kreiranje administratora.
+- `client/src/components/`: React komponente za prijavu, profil i administraciju.
+- `client/src/services/`: HTTP komunikacija.
+- `compose.yaml`: kontejneri, healthcheck, portovi i trajni volumeni.
+
+Autor zahtev ima PENDING/APPROVED/REJECTED status. Zaključavanje reda korisnika
+sprečava paralelne duplikate i dvostruko odlučivanje. Odluka i mejl za slanje
+upisuju se u istoj SQL transakciji. Worker zaključava neobrađenu poruku,
+poziva SMTP uz timeout i ponavlja slanje ako ne uspe. Isporuka je at-least-once:
+pri prekidu procesa odmah nakon SMTP prihvatanja moguć je duplikat.
+Slike su validirane, umanjene i čuvaju se u SQL bazi kao JPEG do 512x512.
+Nema javnog upload direktorijuma. Socket.IO šalje samo signal za osvežavanje,
+ne privatne podatke; REST administrativni pristup i dalje proverava JWT.
+
+## Testiranje
+```powershell
+docker compose stop email_worker
+docker compose exec engine python -m unittest discover -s tests -v
+docker compose start email_worker
+docker compose exec client npm run build
+docker compose logs email_worker --tail 50
+```
+
+Integracioni testovi koriste privremene korisnike. Pokretati ih samo na lokalnoj
+razvojnoj bazi i sa Mailpit konfiguracijom. Brišu privremene SQL naloge; testni
+JWT blacklist ključevi ističu po TTL-u.
+
+## Lokalni venv (alternativno)
+
+Pokreni baze: `docker compose up -d database redis mailpit`. U engine:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m flask --app run:app init-db
+.\.venv\Scripts\python.exe -m flask --app run:app create-admin --email admin@planine.test
 .\.venv\Scripts\python.exe run.py
 ```
 
-U drugom terminalu, u `client` direktorijumu:
+Za lokalni SMTP worker, Mailpit SMTP port mora biti dodatno objavljen (npr.
+127.0.0.1:1025:1025), a SMTP_HOST mora biti 127.0.0.1. Najjednostavnije je
+koristiti kompletan Docker Compose stack. U client direktorijumu `npm.cmd ci`
+i `npm.cmd run dev`. Ne pokreći lokalni Engine/Client na istim portovima kao
+njihove kontejnere. Za pristup sa drugog računara, dodati njegov tačan origin
+(na primer http://IP_HOSTA:5173) u CLIENT_ORIGINS i podesiti firewall.
 
-```powershell
-npm.cmd install
-npm.cmd run dev
-```
+## Sledeće (40%)
 
-Koristi `.env` iz korena projekta. Engine lokalno pristupa bazi na portu 5434, Redis-u na 6380. Docker Engine koristi imena servisa i interne portove 5432/6379. Ne pokretati lokalni Engine/Client istovremeno sa njihovim kontejnerima na istim portovima.
-
-## Struktura
-
-- `engine/app/__init__.py`: Flask application factory i registracija Blueprint-a.
-- `engine/app/config.py`: konfiguracija iz okruženja.
-- `engine/app/extensions.py`: SQLAlchemy, migracije, Redis i Socket.IO.
-- `engine/app/blueprints/health/routes.py`: REST provera dostupnosti.
-- `engine/app/models`, `repositories`, `services`, `workers`: pripremljeni paketi za naredne etape.
-- `client/src/services/healthService.js`: HTTP zahtev klijenta ka Engine-u.
-- `client/vite.config.js`: proxy za REST i Socket.IO. Klijent nikada ne poziva bazu ili Redis direktno.
-- `compose.yaml`: četiri kontejnera i dva trajna volumena.
-
-Za test preko drugog računara koristi IP hosta na portu 5173 i dozvoli ga u firewall-u. Za budući Socket.IO dodaj stvarni origin klijenta u CLIENT_ORIGINS. Ovaj razvojni režim nije produkcijski. Lozinka u .env.example je samo lokalni primer; promeni je pre deljenja ili deployment-a. Portovi baze i Redis-a su vezani za localhost.
-
-## Etapa 2 (20%) – autentifikacija
-
-Za prelazak sa etape 1 zadržati postojeći `.env` i dodati `JWT_SECRET_KEY` (nasumična tajna od najmanje 32 bajta) i `JWT_ACCESS_MINUTES=60`. Port PostgreSQL na hostu je sada 5434, interno 5432. Pokrenuti `docker compose up --build -d`. Tabela `users` se inicijalizuje pri pokretanju Engine-a (`flask --app run:app init-db`); migracije uvodimo pri narednim izmenama šeme. Ne brisati Docker volume.
-
-- POST `/api/auth/register`: registracija, početna uloga HIKER; polja kao u formi.
-- POST `/api/auth/login`: email i password; JWT pristupni token.
-- GET `/api/auth/me`: Authorization: Bearer TOKEN.
-- POST `/api/auth/logout`: Authorization: Bearer TOKEN; Redis blacklist do isteka.
-- Redis: tri neuspešna pokušaja u 15 minuta po normalizovanoj email adresi; blokada od 15 minuta od trećeg pokušaja. Uspešna prijava resetuje brojač. I nepostojeći email se broji. Redis nedostupan: 503 za operacije koje zavise od njega.
-- Frontend čuva token u sessionStorage (lokalni prototip, zaštita od XSS ostaje obavezna).
-- `docker compose exec engine python -m unittest discover -s tests -v` pokreće validacione i integracione testove na lokalnoj PostgreSQL/Redis bazi. Koristi privremene korisnike, briše ih na kraju. Logout blacklist test tokeni ističu automatski.
-
-Nema još upravljanja ulogama, izmene profila, staza niti administratorskog UI-ja. Procenat je razvojna etapa, ne ocena.
+Model i CRUD planinarskih staza, sa dozvolama autora i proverom vlasništva.
+Staze, ocene, komentari, dnevnik, prognoza i PDF izveštaji još nisu deo ove etape.
+Procenat predstavlja etapu razvoja, ne zvaničan broj poena.

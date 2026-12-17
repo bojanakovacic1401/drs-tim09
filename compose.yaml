@@ -28,7 +28,7 @@ services:
       retries: 12
   engine:
     build: ./engine
-    environment:
+    environment: &engine_environment
       DB_HOST: database
       DB_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB}
@@ -45,14 +45,48 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health', timeout=5).close()"]
+      interval: 5s
+      timeout: 8s
+      retries: 15
+  mailpit:
+    # Local SMTP catcher for testing, not a production mail server.
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+  email_worker:
+    build: ./engine
+    command: ["python", "-m", "app.workers.email_worker"]
+    environment:
+      <<: *engine_environment
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-platforma@example.test}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      SMTP_SSL: ${SMTP_SSL:-false}
+    depends_on:
+      engine:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
   client:
     build: ./client
     environment:
       ENGINE_PROXY_TARGET: http://engine:5000
     depends_on:
-      - engine
+      engine:
+        condition: service_healthy
     ports:
       - "5173:5173"
 volumes:
   database_data:
   redis_data:
+  mailpit_data:

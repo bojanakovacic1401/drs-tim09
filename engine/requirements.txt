@@ -9,3 +9,4 @@ psycopg2-binary>=2.9,<3
 redis>=5,<7
 python-dotenv>=1,<2
 Flask-JWT-Extended>=4.7,<5
+Pillow>=11.3,<13

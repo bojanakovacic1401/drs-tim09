@@ -54,6 +54,15 @@ def locked(cache, key):
     return AuthError('Prijava je privremeno blokirana.', 429, max(1, cache.ttl(key)))
 
 
+def token_credential(user):
+    return hashlib.sha256(user.password_hash.encode('utf-8')).hexdigest()
+
+
+def issue_token(user):
+    return create_access_token(identity=str(user.id),
+                               additional_claims={'credential': token_credential(user)})
+
+
 class AuthService:
     @staticmethod
     def register(data):
@@ -86,7 +95,7 @@ class AuthService:
             raise AuthError('Pogrešan email ili lozinka.', 401)
         if not cache.eval(SUCCESS_SCRIPT, 2, failures, lock):
             raise locked(cache, lock)
-        return create_access_token(identity=str(user.id)), user
+        return issue_token(user), user
 
     @staticmethod
     def logout(token):

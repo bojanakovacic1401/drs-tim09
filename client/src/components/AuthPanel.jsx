@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { register, login, getMe, logout } from '../services/authService';
+import ProfilePanel from './ProfilePanel';
+import AdminPanel from './AdminPanel';
 
 const profileFields = [
   ['first_name', 'Ime', 80], ['last_name', 'Prezime', 80],
@@ -16,11 +18,11 @@ export default function AuthPanel() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  function clearSession() {
+  const clearSession = useCallback(() => {
     sessionStorage.removeItem(tokenKey);
     setToken(null);
     setUser(null);
-  }
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -33,6 +35,19 @@ export default function AuthPanel() {
       });
     return () => { active = false; };
   }, [token]);
+
+  async function refreshUser() {
+    const result = await getMe(token);
+    setUser(result.user);
+  }
+
+  function updateUser(updated, newToken) {
+    setUser(updated);
+    if (newToken) {
+      sessionStorage.setItem(tokenKey, newToken);
+      setToken(newToken);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -70,6 +85,8 @@ export default function AuthPanel() {
       <h2>Dobro došli, {user.first_name}!</h2>
       <p>{user.email} · {({HIKER: 'Planinar', AUTHOR: 'Autor', ADMIN: 'Administrator'})[user.role]}</p>
       <button disabled={busy} onClick={signOut}>Odjavi se</button>
+      <ProfilePanel user={user} token={token} onUpdate={updateUser} onRefresh={refreshUser} onExpired={clearSession}/>
+      {user.role === 'ADMIN' && <AdminPanel token={token} onExpired={clearSession}/>}
     </> : token ? <>
       <p>Provera postojeće sesije...</p>
       <button disabled={busy} onClick={signOut}>Odjavi se</button>
