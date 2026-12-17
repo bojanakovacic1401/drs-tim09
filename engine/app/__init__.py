@@ -29,6 +29,8 @@ def create_app():
     from app.commands import create_admin
     app.register_blueprint(users_bp, url_prefix='/api/users')
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
+    from app.blueprints.trails.routes import trails_bp
+    app.register_blueprint(trails_bp, url_prefix='/api/trails')
     register_socket_events()
     app.cli.add_command(create_admin)
     app.config['MAX_CONTENT_LENGTH'] = 6 * 1024 * 1024

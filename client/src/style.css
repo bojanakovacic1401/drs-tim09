@@ -28,3 +28,33 @@ textarea { width: 100%; min-height: 70px; padding: 10px; font: inherit; border: 
 .compact { margin-top: 0; align-self: center; }
 .subsection button + button { margin-left: 10px; }
 .status > div { overflow-wrap: anywhere; }
+main { max-width: 1060px; margin: 4vh auto; }
+.trail-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trail-header h2 { margin: 0; }
+.trail-tabs { flex-wrap: wrap; margin: 18px 0; }
+.fields-grid, .filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px; align-items: end; }
+.filter-grid { grid-template-columns: minmax(0,1fr) minmax(130px,0.6fr) auto; margin-bottom: 20px; }
+.flag-list { border: 1px solid #ccd9cc; border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+.flag { display: flex; align-items: center; gap: 10px; }
+.flag input { width: 18px; height: 18px; accent-color: #235b42; }
+.trail-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 16px; }
+.trail-card { text-align: left; display: flex; flex-direction: column; padding: 0; overflow: hidden; margin: 0; color: #18352b; background: #f9fbf8; border: 1px solid #c9d7c9; border-radius: 12px; }
+.trail-card:hover { border-color: #56856b; }
+.trail-card-content { padding: 15px; width: 100%; display: grid; gap: 10px; }
+.trail-card h3 { margin: 0; font-size: 18px; }
+.trail-photo { width: 100%; height: 160px; object-fit: cover; }
+.detail-photo { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; }
+.photo-placeholder { display: grid; min-height: 120px; place-items: center; background: #dce9dc; color: #405c4c; }
+.metrics, .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.metrics span, .chips span { font-size: 13px; padding: 4px 8px; border-radius: 20px; background: #e4eee4; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(118px,1fr)); gap: 8px; margin: 16px 0; }
+.stats-grid div { padding: 12px; background: #edf3ed; display: grid; gap: 4px; border-radius: 8px; }
+.small { font-size: 13px; } .muted { color: #526b5b; }
+.prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.route-step { padding: 5px 0; }
+.rating-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.rating-form button { margin: 0; }
+.comment-card { padding: 15px 0; border-top: 1px solid #cddbcc; margin-top: 15px; }
+.comment-card h4 { margin: 9px 0; }
+.comment-photo { display: block; width: min(100%,400px); max-height: 300px; object-fit: cover; border-radius: 8px; margin: 0 0 12px; }
+@media(max-width:640px) { main { padding: 12px; } section { padding: 15px; } .fields-grid,.filter-grid { grid-template-columns: 1fr; } .trail-header { flex-wrap: wrap; } }

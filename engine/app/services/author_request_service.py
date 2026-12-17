@@ -5,6 +5,7 @@ from app.repositories.user_repository import UserRepository
 from app.repositories.author_request_repository import AuthorRequestRepository
 from app.services.auth_service import AuthError
 from flask import current_app
+from app.services.trail_cache import invalidate_trails
 
 
 def notify_admins():
@@ -75,4 +76,5 @@ class AuthorRequestService:
             raise AuthError('Administratorski nalog se ne briše kroz ovaj panel.', 403)
         db.session.delete(user)
         db.session.commit()
+        invalidate_trails()
         notify_admins()

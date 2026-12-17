@@ -1,5 +1,5 @@
 # Platforma za razmenu planinarskih staza i uspona
-DRS 2026/2027 — etapa 3/10 (30%). Nadogradnja prethodnih 10% i 20%.
+DRS 2026/2027 — etapa 5/10 (50%). Kompletna nadogradnja prethodnih 10%, 20% i 30%.
 
 ## Brzo pokretanje (Windows PowerShell + Docker Desktop)
 
@@ -14,7 +14,14 @@ Copy-Item .env.example .env
 ```
 
 U .env podesi sopstvenu nasumičnu JWT_SECRET_KEY umesto primer vrednosti.
-Ako prelaziš sa 20%, zadrži postojeće vrednosti. Nova SMTP polja nisu obavezna:
+Ako prelaziš sa 20% ili 30%, zadrži postojeće vrednosti. Ako Compose prijavi da JWT_SECRET_KEY nedostaje, u PowerShell-u dopiši novu tajnu samo ako je nema:
+
+```powershell
+$secret = -join (1..4 | ForEach-Object { [guid]::NewGuid().ToString("N") })
+Add-Content .env "`nJWT_SECRET_KEY=$secret"
+```
+
+Nova SMTP polja nisu obavezna:
 Compose podrazumevano koristi lokalni Mailpit.
 
 ```powershell
@@ -32,11 +39,11 @@ docker compose ps
 Engine sada ima dodatni nezavisni proces `email_worker`. Mailpit je lokalni
 razvojni SMTP servis, samo za proveru sadržaja mejlova bez stvarnog slanja.
 
-Nove tabele `profile_images`, `author_requests` i `email_notifications` se
-kreiraju automatski kroz postojeću inicijalizaciju `db.create_all()`.
+Nove tabele `trails`, `trail_images`, `trail_ratings`, `trail_favorites`,
+`trail_comments` i `comment_images` se kreiraju automatski kroz postojeću
+inicijalizaciju `db.create_all()`. Sve tabele iz prethodnih etapa ostaju.
 Tabela `users` ostaje ista; nema brisanja ili migracije postojećih podataka.
-Prvi JWT tokeni iz etape 20% više nisu važeći zbog provere promene lozinke;
-samo se prijavi ponovo.
+Ako prelaziš direktno sa 20%, prijavi se ponovo zbog provere promene lozinke uvedene u 30%.
 
 ## Kreiranje administratora
 
@@ -148,8 +155,101 @@ i `npm.cmd run dev`. Ne pokreći lokalni Engine/Client na istim portovima kao
 njihove kontejnere. Za pristup sa drugog računara, dodati njegov tačan origin
 (na primer http://IP_HOSTA:5173) u CLIENT_ORIGINS i podesiti firewall.
 
-## Sledeće (40%)
+## Etape 4 i 5 (50%) — staze i interakcije
 
-Model i CRUD planinarskih staza, sa dozvolama autora i proverom vlasništva.
-Staze, ocene, komentari, dnevnik, prognoza i PDF izveštaji još nisu deo ove etape.
+Napravi verifikovanog autora tako što planinar pošalje zahtev kroz UI, a
+administrator ga odobri. U prozoru planinara klikni **Osveži status** u
+delu profila. Autor sada ima dugme **Nova staza**.
+
+### Primer podataka za stazu
+
+- Naziv: Stara planina – uspon na Midžor
+- Masiv: Stara planina
+- Tip: Uspon na vrh
+- Dužina: 16.5 km; uspon: 750 m; najviša tačka: 2169 m
+- Koordinate: 43.394, 22.679 (primer za testiranje; autor unosi proverene GPS podatke)
+- Sezona: leto/jesen; doba polaska: 07:00
+- Trajanje: 360 minuta; težina: srednja; grupa: 4
+- Oprema: voda, planinarske cipele, zaštita od sunca
+- Deonice (svaka u posebnom redu): polazak, uspon, povratak
+- Oznake: markirana, izvor vode, dom, pogodna za decu, ljubimci (checkbox)
+- Slika: izaberi svoju JPEG/PNG/WebP sliku do 5 MB.
+
+Primer je zamišljen kao testni unos, ne proverena planinarska preporuka.
+
+### Demonstracija novih funkcionalnosti
+
+1. Autor kreira stazu sa slikom, zatim menja dužinu ili sliku.
+2. Drugi nalog vidi stazu u listi i detaljima, pretražuje po nazivu/masivu,
+   filtrira težinu i ne može menjati ili brisati tuđu stazu.
+3. Planinar ocenjuje stazu 1–5. Ponovni unos menja prethodnu ocenu, ne pravi
+   duplikat; može ukloniti ocenu. Autor ne može oceniti sopstvenu stazu.
+4. Planinar dodaje stazu u omiljene, otvara karticu Omiljene, zatim uklanja.
+5. Planinar ili autor objavljuje komentar sa naslovom, tekstom i opcionalnom
+   slikom. Može izmeniti ili obrisati sopstveni komentar. Mejl autoru staze
+   stiže u lokalni Mailpit; postojeći email worker ga šalje iz SQL outbox-a.
+6. Najpopularnije staze se rangiraju po prosečnoj oceni, zatim broju omiljenih
+   i broju ocena. Prvi REST poziv kešira rezultat, naredni čita Redis.
+7. Brisanje staze uklanja povezane slike, ocene, omiljene i komentare kroz
+   PostgreSQL foreign keys ON DELETE CASCADE. Brisanje autora kroz admin panel
+   uklanja i njegove staze. Mejlovi koji su već u outbox-u ostaju istorija slanja.
+
+### Novi REST endpointovi
+
+Svi zahtevaju važeći JWT. Za POST/PUT staze šalju se multipart podaci:
+polje `data` je JSON, `image` je fajl (obavezan kod kreiranja, opcion kod
+izmene). PUT sa JSON-om bez slike koristi postojeću sliku. Isto važi za
+komentare, osim što slika nije obavezna ni kod kreiranja.
+
+| Metod | Putanja | Funkcija |
+|---|---|---|
+| GET | /api/trails | Lista sa q, difficulty, scope, offset i limit |
+| GET | /api/trails/popular | Najpopularnijih 10, Redis keš |
+| POST | /api/trails | Nova staza (AUTHOR) |
+| GET | /api/trails/{id} | Detalji, autor, prosek, sopstvena ocena i omiljeno |
+| PUT | /api/trails/{id} | Izmena staze (vlasnik) |
+| DELETE | /api/trails/{id} | Brisanje staze (vlasnik) |
+| GET | /api/trails/{id}/image | Slika staze |
+| PUT/DELETE | /api/trails/{id}/rating | Unos/izmena ili brisanje sopstvene ocene |
+| PUT/DELETE | /api/trails/{id}/favorite | Dodavanje ili uklanjanje omiljene staze |
+| GET/POST | /api/trails/{id}/comments | Lista ili novi komentar |
+| PUT/DELETE | /api/trails/{id}/comments/{comment_id} | Izmena ili brisanje sopstvenog komentara |
+| GET | /api/trails/{id}/comments/{comment_id}/image | Slika komentara |
+
+JSON polja staze: name, mountain_range, trail_type, length_km,
+elevation_gain_m, highest_point_m, latitude, longitude, season, departure_time,
+duration_minutes, difficulty (EASY/MEDIUM/HARD), group_size, equipment,
+route_steps (niz stringova), marked, water_source, mountain_hut,
+child_friendly, pets_allowed (boolean). Polje author_id se nikada ne uzima
+iz korisničkog zahteva. Komentar: title, text, opciono remove_image (boolean).
+Ocena: {"score": 1} do {"score": 5}. Liste su paginirane; scope može biti
+all, mine ili favorites.
+
+### Redis strategija
+
+- `cache:popular-trails:generation`: brojač verzije keša.
+- `cache:popular-trails:<generation>`: JSON lista globalnih podataka,
+  bez privatnih korisničkih oznaka, TTL 600 sekundi.
+- GET /api/trails/popular vraća `cached: true` kada je pogodio keš.
+- Nakon uspešne SQL transakcije kreiranja, izmene ili brisanja staze, ocene,
+  omiljene, komentara, izmene profila ili brisanja korisnika, broj generacije
+  raste. Stari ključevi ističu sami. Ako invalidacija ne uspe, prethodni
+  zapis svakako ističe po TTL-u. Pristup Redis-u u autentifikaciji i dalje je
+  obavezan, a sam keš može koristiti SQL fallback.
+- Top autori, prognoza i circuit breaker dolaze u kasnijim etapama.
+
+Slike se validiraju i konvertuju u JPEG do 1600 px, čuvaju u bazi i dohvataju
+uz JWT. Korisničke profilne slike ostaju do 512 px. Maksimalan ulazni fajl je 5 MB.
+
+### Testovi
+
+Dodati su testovi staza, privilegija, validacije, interakcija, brisanja
+povezanih podataka i keširanja. Ukupno 16 automatizovanih testova.
+Pokretati na razvojnoj bazi, uz zaustavljen email_worker (vidi komande iznad).
+ 
+## Sledeće (60%)
+
+Dnevnik prelazaka, rekord staze, praćenje staza, javni profili autora i
+obaveštenja o novim prelascima. Vremenska prognoza, circuit breaker, upozorenja
+o nevremenu i PDF izveštaji još nisu deo ove etape.
 Procenat predstavlja etapu razvoja, ne zvaničan broj poena.

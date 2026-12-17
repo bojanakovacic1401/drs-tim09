@@ -2,3 +2,5 @@ from app.models.user import User
 from app.models.profile_image import ProfileImage
 from app.models.author_request import AuthorRequest
 from app.models.email_notification import EmailNotification
+from app.models.trail import Trail, TrailImage
+from app.models.trail_interaction import Rating, Favorite, Comment, CommentImage

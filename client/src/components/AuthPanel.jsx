@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { register, login, getMe, logout } from '../services/authService';
 import ProfilePanel from './ProfilePanel';
 import AdminPanel from './AdminPanel';
+import TrailPanel from './TrailPanel';
 
 const profileFields = [
   ['first_name', 'Ime', 80], ['last_name', 'Prezime', 80],
@@ -85,6 +86,7 @@ export default function AuthPanel() {
       <h2>Dobro došli, {user.first_name}!</h2>
       <p>{user.email} · {({HIKER: 'Planinar', AUTHOR: 'Autor', ADMIN: 'Administrator'})[user.role]}</p>
       <button disabled={busy} onClick={signOut}>Odjavi se</button>
+      <TrailPanel token={token} user={user} onExpired={clearSession}/>
       <ProfilePanel user={user} token={token} onUpdate={updateUser} onRefresh={refreshUser} onExpired={clearSession}/>
       {user.role === 'ADMIN' && <AdminPanel token={token} onExpired={clearSession}/>}
     </> : token ? <>
