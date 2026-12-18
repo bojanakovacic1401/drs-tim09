@@ -6,6 +6,7 @@ from app.repositories.author_request_repository import AuthorRequestRepository
 from app.services.auth_service import AuthError
 from flask import current_app
 from app.services.trail_cache import invalidate_trails
+from app.services.author_cache import invalidate_authors
 
 
 def notify_admins():
@@ -64,6 +65,7 @@ class AuthorRequestService:
         # Decision and notification are persisted in one SQL transaction.
         db.session.add(EmailNotification(recipient=user.email, subject=subject, body=body))
         db.session.commit()
+        invalidate_authors()
         notify_admins()
         return item
 
@@ -77,4 +79,5 @@ class AuthorRequestService:
         db.session.delete(user)
         db.session.commit()
         invalidate_trails()
+        invalidate_authors()
         notify_admins()

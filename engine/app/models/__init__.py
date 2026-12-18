@@ -4,3 +4,4 @@ from app.models.author_request import AuthorRequest
 from app.models.email_notification import EmailNotification
 from app.models.trail import Trail, TrailImage
 from app.models.trail_interaction import Rating, Favorite, Comment, CommentImage
+from app.models.activity import Completion, CompletionImage, Follow, Notification

@@ -12,7 +12,7 @@ from app.services.auth_service import issue_token, login_keys
 
 class UsersIntegrationTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'SOCKETIO_MESSAGE_QUEUE': None})
         self.ctx = self.app.app_context()
         self.ctx.push()
         self.client = self.app.test_client()
@@ -53,10 +53,11 @@ class UsersIntegrationTests(unittest.TestCase):
         admin_socket = socketio.test_client(self.app, auth={'token': self.admin_token})
         hiker_socket = socketio.test_client(self.app, auth={'token': self.token})
         self.assertTrue(admin_socket.is_connected())
-        self.assertFalse(hiker_socket.is_connected())
+        self.assertTrue(hiker_socket.is_connected())
         try:
             request_id = self.create_request()
             self.assertIn('author_requests_changed', [e['name'] for e in admin_socket.get_received()])
+            self.assertNotIn('author_requests_changed', [e['name'] for e in hiker_socket.get_received()])
             self.assertEqual(self.client.post('/api/users/me/author-requests', headers=self.headers).status_code, 409)
             self.assertEqual(self.client.get('/api/admin/users', headers=self.headers).status_code, 403)
             url = f'/api/admin/author-requests/{request_id}/decision'
@@ -68,6 +69,8 @@ class UsersIntegrationTests(unittest.TestCase):
             self.assertEqual(len(db.session.scalars(db.select(EmailNotification).where(
                 EmailNotification.recipient == self.hiker.email)).all()), 1)
         finally:
+            if hiker_socket.is_connected():
+                hiker_socket.disconnect()
             if admin_socket.is_connected():
                 admin_socket.disconnect()
 

@@ -6,6 +6,7 @@ from app.services.auth_service import AuthError
 from app.services.trail_validation import trail_data, rating_data, comment_data
 from app.services.image_service import encode_image
 from app.services.trail_cache import invalidate_trails
+from app.services.author_cache import invalidate_authors
 
 
 def require_trail(trail_id, lock=False):
@@ -16,7 +17,7 @@ def require_trail(trail_id, lock=False):
 
 
 def lock_actor(user_id, roles):
-    user = UserRepository.lock(user_id)
+    user = UserRepository.lock_nonkey(user_id)
     if not user or user.role not in roles:
         raise AuthError('Nemate dozvolu za ovu operaciju.', 403)
     return user
@@ -25,6 +26,7 @@ def lock_actor(user_id, roles):
 def commit_and_invalidate():
     db.session.commit()
     invalidate_trails()
+    invalidate_authors()
 
 
 class TrailService:

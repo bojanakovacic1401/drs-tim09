@@ -1,5 +1,5 @@
 # Platforma za razmenu planinarskih staza i uspona
-DRS 2026/2027 — etapa 5/10 (50%). Kompletna nadogradnja prethodnih 10%, 20% i 30%.
+DRS 2026/2027 — etapa 6/10 (60%). Kompletna kumulativna verzija od 10% do 60%.
 
 ## Brzo pokretanje (Windows PowerShell + Docker Desktop)
 
@@ -14,7 +14,7 @@ Copy-Item .env.example .env
 ```
 
 U .env podesi sopstvenu nasumičnu JWT_SECRET_KEY umesto primer vrednosti.
-Ako prelaziš sa 20% ili 30%, zadrži postojeće vrednosti. Ako Compose prijavi da JWT_SECRET_KEY nedostaje, u PowerShell-u dopiši novu tajnu samo ako je nema:
+Ako prelaziš sa prethodne verzije, zadrži postojeće vrednosti. Ako Compose prijavi da JWT_SECRET_KEY nedostaje, u PowerShell-u dopiši novu tajnu samo ako je nema:
 
 ```powershell
 $secret = -join (1..4 | ForEach-Object { [guid]::NewGuid().ToString("N") })
@@ -236,7 +236,7 @@ all, mine ili favorites.
   raste. Stari ključevi ističu sami. Ako invalidacija ne uspe, prethodni
   zapis svakako ističe po TTL-u. Pristup Redis-u u autentifikaciji i dalje je
   obavezan, a sam keš može koristiti SQL fallback.
-- Top autori, prognoza i circuit breaker dolaze u kasnijim etapama.
+- Top autori su dodati u etapi 60%. Prognoza i circuit breaker dolaze kasnije.
 
 Slike se validiraju i konvertuju u JPEG do 1600 px, čuvaju u bazi i dohvataju
 uz JWT. Korisničke profilne slike ostaju do 512 px. Maksimalan ulazni fajl je 5 MB.
@@ -247,9 +247,78 @@ Dodati su testovi staza, privilegija, validacije, interakcija, brisanja
 povezanih podataka i keširanja. Ukupno 16 automatizovanih testova.
 Pokretati na razvojnoj bazi, uz zaustavljen email_worker (vidi komande iznad).
  
-## Sledeće (60%)
+## Etapa 6 (60%) — dnevnik, praćenje i autori
 
-Dnevnik prelazaka, rekord staze, praćenje staza, javni profili autora i
-obaveštenja o novim prelascima. Vremenska prognoza, circuit breaker, upozorenja
-o nevremenu i PDF izveštaji još nisu deo ove etape.
-Procenat predstavlja etapu razvoja, ne zvaničan broj poena.
+- Planinar i autor mogu zabeležiti prelazak postojeće staze. Unose datum,
+  trajanje u minutima, udaljenost, vremenske uslove i opcionu fotografiju.
+  Sopstvene zapise mogu menjati i brisati iz dnevnika.
+- Rekord je najkraće zabeleženo trajanje. Kod istog trajanja prednost ima
+  raniji datum, zatim manji ID. Rekord se računa ponovo posle izmene ili brisanja.
+- Praćenje staze je nezavisno od omiljenih. Novi prelazak šalje obaveštenje
+  pratiocima, osim korisniku koji ga je upravo uneo. Izmene i brisanja
+  postojećeg prelaska ne stvaraju nova obaveštenja.
+- Obaveštenja se čuvaju u PostgreSQL-u. Socket.IO šalje samo signal za
+  osvežavanje privatne liste. Redis pub/sub prenosi signale između Engine
+  procesa. Po ponovnom povezivanju lista se ponovo učitava.
+- Profil autora prikazuje ime, datum registracije, broj staza, prosek svih
+  ocena njegovih staza i najvišu tačku među njegovim zabeleženim prelascima.
+  Top 5 autora se sortira po proseku, broju ocena i ID-u. Keš u Redis-u ima
+  TTL 600 s i invalidira se posle relevantnih izmena. Privatni podaci nisu
+  deo javnog profila.
+
+### Novi API endpointovi
+
+Svi zahtevaju JWT. Za unos i izmenu prelaska šalji JSON ili multipart sa
+poljem `data` (JSON) i opcionim poljem `image`. Za uklanjanje slike pri
+izmeni pošalji `remove_image: true`.
+
+| Metod | Putanja | Funkcija |
+|---|---|---|
+| GET/POST | /api/trails/{id}/completions | Prelasci / novi prelazak |
+| GET | /api/trails/{id}/record | Najbrži prelazak ili null |
+| GET | /api/users/me/completions | Moj dnevnik |
+| PUT/DELETE | /api/completions/{id} | Izmena / brisanje svog zapisa |
+| GET | /api/completions/{id}/image | Fotografija prelaska |
+| GET | /api/trails/{id}/following | Status praćenja |
+| PUT/DELETE | /api/trails/{id}/follow | Prati / prestani da pratiš |
+| GET | /api/notifications | Moja obaveštenja i broj nepročitanih |
+| PATCH | /api/notifications/{id}/read | Označi kao pročitano |
+| POST | /api/notifications/read-all | Označi sva kao pročitana |
+| GET | /api/authors/top | Top 5 autora, Redis keš |
+| GET | /api/authors/{id} | Profil i staze autora |
+| GET | /api/authors/{id}/image | Profilna slika autora |
+
+Primer podataka prelaska:
+
+```json
+{"completed_on":"2026-01-10","duration_minutes":180,"distance_km":12.5,"weather":"SUNNY"}
+```
+
+Vreme može biti SUNNY, CLOUDY, RAIN, SNOW ili FOG. Liste podržavaju `limit`
+(1–50) i `offset`. Slike se validiraju kao u prethodnoj etapi.
+
+### Demonstracija odbrane
+
+1. Prijavi dva različita planinara u odvojenim prozorima pregledača.
+2. Prvi otvara postojeću stazu i bira „Prati stazu“.
+3. Drugi na istoj stazi bira „Zabeleži prelazak“ i sačuva podatke.
+4. Prvom se pojavljuje novo obaveštenje. Otvori ga i označi kao pročitano.
+5. Drugi otvara „Moj dnevnik“, menja trajanje i proverava rekord na stazi.
+6. Otvori profil autora staze i „Top autori“ radi prikaza statistike.
+
+Nove tabele nastaju pri pokretanju Engine-a kroz `db.create_all()`. Postojeći
+podaci iz 50% ostaju. Pre pokretanja sačuvaj svoj `.env` i koristi
+`docker compose up --build -d`. Ako si raspakovao ZIP preko projekta, pokreni
+komandu iz direktorijuma sa `compose.yaml`.
+
+### Provere
+
+Automatizovani testovi pokrivaju prethodne etape i nove aktivnosti, prava
+pristupa, rekord, praćenje, izolaciju Socket.IO obaveštenja, keš i kaskadno
+brisanje. Na razvojnoj bazi pokreni testove prema uputstvu iznad.
+
+## Sledeće (70% i dalje)
+
+Prognoza, circuit breaker, upozorenja o nevremenu i PDF izveštaji ostaju za
+sledeće etape. Procenat predstavlja etapu razvoja, uz proveru kriterijuma
+predmeta na odbrani.

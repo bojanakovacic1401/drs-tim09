@@ -21,6 +21,7 @@ def load_config():
         },
         'JWT_SECRET_KEY': os.environ['JWT_SECRET_KEY'],
         'JWT_ACCESS_TOKEN_EXPIRES': timedelta(minutes=int(os.getenv('JWT_ACCESS_MINUTES', '60'))),
+        'SOCKETIO_MESSAGE_QUEUE': os.getenv('SOCKETIO_MESSAGE_QUEUE') or None,
         'REDIS_URL': os.getenv('REDIS_URL', 'redis://127.0.0.1:6380/0'),
         'CLIENT_ORIGINS': [origin.strip() for origin in os.getenv(
             'CLIENT_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173'

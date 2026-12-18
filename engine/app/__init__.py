@@ -4,16 +4,23 @@ from app.config import load_config
 from app.extensions import db, migrate, socketio, init_redis, jwt
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_mapping(load_config())
+    if test_config:
+        app.config.update(test_config)
 
     db.init_app(app)
     migrate.init_app(app, db)
     init_redis(app)
     jwt.init_app(app)
     CORS(app, resources={r'/api/*': {'origins': app.config['CLIENT_ORIGINS']}})
-    socketio.init_app(app, cors_allowed_origins=app.config['CLIENT_ORIGINS'])
+    queue = app.config['SOCKETIO_MESSAGE_QUEUE']
+    # Reset a previous manager when a test creates an app without Redis pub/sub.
+    socket_options = {'message_queue': queue}
+    if not queue:
+        socket_options['client_manager'] = None
+    socketio.init_app(app, cors_allowed_origins=app.config['CLIENT_ORIGINS'], **socket_options)
 
     from app.blueprints.health.routes import health_bp
     app.register_blueprint(health_bp, url_prefix='/api')
@@ -31,6 +38,8 @@ def create_app():
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
     from app.blueprints.trails.routes import trails_bp
     app.register_blueprint(trails_bp, url_prefix='/api/trails')
+    from app.blueprints.activity.routes import activity_bp
+    app.register_blueprint(activity_bp, url_prefix='/api')
     register_socket_events()
     app.cli.add_command(create_admin)
     app.config['MAX_CONTENT_LENGTH'] = 6 * 1024 * 1024

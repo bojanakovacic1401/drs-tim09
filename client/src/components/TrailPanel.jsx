@@ -3,6 +3,8 @@ import { listTrails, popularTrails, getTrail, saveTrail, deleteTrail, rateTrail,
 import TrailForm, { difficulties, trailFlags } from './TrailForm';
 import TrailPhoto from './TrailPhoto';
 import TrailComments from './TrailComments';
+import TrailActivity from './TrailActivity';
+import { AuthorProfile } from './AuthorProfile';
 
 const labels = {all:'Sve staze', mine:'Moje staze', favorites:'Omiljene', popular:'Najpopularnije'};
 const ratingLabel = trail => trail.rating_count ? `${trail.average_rating.toFixed(1)} / 5 (${trail.rating_count})` : 'Još nema ocena';
@@ -19,15 +21,18 @@ function TrailCard({ trail, token, onOpen }) {
   </button>;
 }
 
-function TrailDetails({ detail, token, user, busy, onBack, onEdit, onDelete, action, onChange, onExpired }) {
+function TrailDetails({ detail, token, user, busy, onBack, onEdit, onDelete, action, onChange, onExpired, onOpenTrail }) {
   const owner = detail.author_id === user.id && user.role === 'AUTHOR';
   const participant = ['AUTHOR','HIKER'].includes(user.role);
+  const [showAuthor, setShowAuthor] = useState(false);
   const [score, setScore] = useState(detail.my_rating || 5);
   useEffect(() => { setScore(detail.my_rating || 5); }, [detail.id, detail.my_rating]);
   return <div>
     <button className="secondary compact" onClick={onBack} disabled={busy}>← Nazad na staze</button>
     <h2>{detail.name}</h2>
     <p className="muted">{detail.mountain_range} · {detail.trail_type} · Autor: {detail.author.first_name} {detail.author.last_name}</p>
+    <button className="secondary compact" onClick={() => setShowAuthor(v => !v)}>{showAuthor ? 'Zatvori profil autora' : 'Profil autora'}</button>
+    {showAuthor && <AuthorProfile token={token} id={detail.author_id} onExpired={onExpired} onOpenTrail={onOpenTrail} onBack={() => setShowAuthor(false)}/>}
     <TrailPhoto token={token} path={`/${detail.id}/image`} version={detail.updated_at} alt={detail.name} className="detail-photo"/>
     <div className="stats-grid">
       {[
@@ -58,11 +63,12 @@ function TrailDetails({ detail, token, user, busy, onBack, onEdit, onDelete, act
       <button disabled={busy} onClick={onEdit}>Izmeni stazu</button>
       <button disabled={busy} className="danger" onClick={onDelete}>Obriši stazu</button>
     </div>}
+    <TrailActivity key={detail.id} token={token} user={user} trail={detail} onExpired={onExpired}/>
     <TrailComments key={detail.id} token={token} trail={detail} user={user} onChange={onChange} onExpired={onExpired}/>
   </div>;
 }
 
-export default function TrailPanel({ token, user, onExpired }) {
+export default function TrailPanel({ token, user, onExpired, externalTrail }) {
   const [scope,setScope] = useState('all');
   const [search,setSearch] = useState('');
   const [difficulty,setDifficulty] = useState('');
@@ -98,6 +104,8 @@ export default function TrailPanel({ token, user, onExpired }) {
     catch(err) { report(err); } finally { setBusy(false); }
   }
 
+  useEffect(() => { if (externalTrail) open(externalTrail.id); }, [externalTrail]);
+
   function goList() {
     setMode('list');setDetail(null);setError('');setNotice('');setRevision(v=>v+1);
   }
@@ -132,7 +140,7 @@ export default function TrailPanel({ token, user, onExpired }) {
     catch(err) {report(err);}
   }
 
-  return <div className="workspace trail-workspace">
+  return <div id="trails" className="workspace trail-workspace">
     <div className="trail-header"><h2>Planinarske staze</h2>
       {user.role === 'AUTHOR' && mode === 'list' && <button className="compact" onClick={() => {setError('');setNotice('');setMode('new');}}>+ Nova staza</button>}
     </div>
@@ -157,7 +165,7 @@ export default function TrailPanel({ token, user, onExpired }) {
       </>}
     </>}
     {['new','edit'].includes(mode) && <TrailForm key={mode + (detail?.id || '')} initial={mode==='edit'?detail:null} busy={busy} onSave={save} onCancel={() => mode === 'edit' ? setMode('detail') : goList()}/>}
-    {mode === 'detail' && detail && <TrailDetails detail={detail} user={user} token={token} busy={busy} onBack={goList}
-      onEdit={()=>setMode('edit')} onDelete={remove} action={mutate} onChange={reloadDetail} onExpired={onExpired}/>}
+    {mode === 'detail' && detail && <TrailDetails key={detail.id} detail={detail} user={user} token={token} busy={busy} onBack={goList}
+      onOpenTrail={open} onEdit={()=>setMode('edit')} onDelete={remove} action={mutate} onChange={reloadDetail} onExpired={onExpired}/>}
   </div>;
 }

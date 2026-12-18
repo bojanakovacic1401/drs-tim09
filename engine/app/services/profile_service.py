@@ -1,5 +1,6 @@
 from app.services.image_service import encode_image
 from app.services.trail_cache import invalidate_trails
+from app.services.author_cache import invalidate_authors
 from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import ProfileImage
@@ -36,6 +37,7 @@ class ProfileService:
             db.session.rollback()
             raise AuthError('Email je već registrovan.', 409) from None
         invalidate_trails()
+        invalidate_authors()
         return user, bool(new_password)
 
     @staticmethod

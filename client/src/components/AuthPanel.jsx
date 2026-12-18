@@ -3,6 +3,7 @@ import { register, login, getMe, logout } from '../services/authService';
 import ProfilePanel from './ProfilePanel';
 import AdminPanel from './AdminPanel';
 import TrailPanel from './TrailPanel';
+import ActivityHub from './ActivityHub';
 
 const profileFields = [
   ['first_name', 'Ime', 80], ['last_name', 'Prezime', 80],
@@ -12,6 +13,7 @@ const profileFields = [
 const tokenKey = 'hiking_access_token';
 
 export default function AuthPanel() {
+  const [externalTrail, setExternalTrail] = useState(null);
   const [mode, setMode] = useState('login');
   const [token, setToken] = useState(() => sessionStorage.getItem(tokenKey));
   const [user, setUser] = useState(null);
@@ -23,6 +25,7 @@ export default function AuthPanel() {
     sessionStorage.removeItem(tokenKey);
     setToken(null);
     setUser(null);
+    setExternalTrail(null);
   }, []);
 
   useEffect(() => {
@@ -86,7 +89,11 @@ export default function AuthPanel() {
       <h2>Dobro došli, {user.first_name}!</h2>
       <p>{user.email} · {({HIKER: 'Planinar', AUTHOR: 'Autor', ADMIN: 'Administrator'})[user.role]}</p>
       <button disabled={busy} onClick={signOut}>Odjavi se</button>
-      <TrailPanel token={token} user={user} onExpired={clearSession}/>
+      <TrailPanel token={token} user={user} onExpired={clearSession} externalTrail={externalTrail}/>
+      <ActivityHub token={token} user={user} onExpired={clearSession} onOpenTrail={id => {
+        setExternalTrail({id});
+        document.getElementById('trails')?.scrollIntoView({ behavior: 'smooth' });
+      }}/>
       <ProfilePanel user={user} token={token} onUpdate={updateUser} onRefresh={refreshUser} onExpired={clearSession}/>
       {user.role === 'ADMIN' && <AdminPanel token={token} onExpired={clearSession}/>}
     </> : token ? <>
