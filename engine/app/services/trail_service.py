@@ -7,6 +7,7 @@ from app.services.trail_validation import trail_data, rating_data, comment_data
 from app.services.image_service import encode_image
 from app.services.trail_cache import invalidate_trails
 from app.services.author_cache import invalidate_authors
+from app.services.weather_service import invalidate_coordinates
 
 
 def require_trail(trail_id, lock=False):
@@ -54,6 +55,8 @@ class TrailService:
     def update(user_id, trail_id, data, image):
         trail = TrailService.owned(user_id, trail_id)
         fields = trail_data(data)
+        old_coordinates = (trail.latitude, trail.longitude)
+        new_coordinates = (fields['latitude'], fields['longitude'])
         if image:
             content = encode_image(image, 1600)
             current = db.session.get(TrailImage, trail_id)
@@ -67,6 +70,9 @@ class TrailService:
         from app.models.trail import utcnow
         trail.updated_at = utcnow()
         commit_and_invalidate()
+        if old_coordinates != new_coordinates:
+            invalidate_coordinates(*old_coordinates)
+            invalidate_coordinates(*new_coordinates)
         return TrailRepository.detail(trail_id, user_id)
 
     @staticmethod

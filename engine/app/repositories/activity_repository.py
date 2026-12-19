@@ -50,7 +50,7 @@ class ActivityRepository:
         return [notification_dict(n) for n in rows[:limit]], len(rows) > limit, unread
 
     @staticmethod
-    def author_stats(user_id=None, limit=None, offset=0):
+    def author_stats(user_id=None, limit=None, offset=0, session=None):
         trails = db.select(Trail.author_id, func.count(Trail.id).label('n')).group_by(Trail.author_id).subquery()
         ratings = db.select(Trail.author_id, func.avg(Rating.score).label('avg'),
                             func.count(Rating.score).label('n')).join(Rating, Rating.trail_id == Trail.id
@@ -70,4 +70,4 @@ class ActivityRepository:
         return [dict(id=u.id, first_name=u.first_name, last_name=u.last_name,
                      joined_at=u.created_at.isoformat(), trail_count=int(n),
                      average_rating=round(float(avg), 2), rating_count=int(count),
-                     highest_summit_m=highest) for u, n, avg, count, highest in db.session.execute(query)]
+                     highest_summit_m=highest) for u, n, avg, count, highest in (session if session is not None else db.session).execute(query)]

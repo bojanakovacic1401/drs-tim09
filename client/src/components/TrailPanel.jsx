@@ -4,6 +4,7 @@ import TrailForm, { difficulties, trailFlags } from './TrailForm';
 import TrailPhoto from './TrailPhoto';
 import TrailComments from './TrailComments';
 import TrailActivity from './TrailActivity';
+import TrailWeather from './TrailWeather';
 import { AuthorProfile } from './AuthorProfile';
 
 const labels = {all:'Sve staze', mine:'Moje staze', favorites:'Omiljene', popular:'Najpopularnije'};
@@ -63,6 +64,7 @@ function TrailDetails({ detail, token, user, busy, onBack, onEdit, onDelete, act
       <button disabled={busy} onClick={onEdit}>Izmeni stazu</button>
       <button disabled={busy} className="danger" onClick={onDelete}>Obriši stazu</button>
     </div>}
+    <TrailWeather token={token} trail={detail} onExpired={onExpired}/>
     <TrailActivity key={detail.id} token={token} user={user} trail={detail} onExpired={onExpired}/>
     <TrailComments key={detail.id} token={token} trail={detail} user={user} onChange={onChange} onExpired={onExpired}/>
   </div>;

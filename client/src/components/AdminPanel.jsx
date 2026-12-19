@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
+import ReportsPanel from './ReportsPanel';
 import { adminUsers, adminRequests, decideRequest, deleteUser } from '../services/userService';
 
 const labels = {PENDING: 'Na čekanju', APPROVED: 'Odobren', REJECTED: 'Odbijen'};
@@ -67,6 +68,7 @@ export default function AdminPanel({ token, onExpired }) {
         </div>
       </>}
     </article>)}
+    <ReportsPanel token={token} onExpired={onExpired}/>
     <h3>Korisnici ({users.length})</h3>
     {users.map(user => <div className="status" key={user.id}>
       <div><strong>{user.first_name} {user.last_name}</strong><div>{user.email}</div><small>{roles[user.role]}</small></div>

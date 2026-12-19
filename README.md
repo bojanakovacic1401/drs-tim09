@@ -1,5 +1,5 @@
 # Platforma za razmenu planinarskih staza i uspona
-DRS 2026/2027 — etapa 6/10 (60%). Kompletna kumulativna verzija od 10% do 60%.
+DRS 2026/2027 — etapa 8/10 (80%). Kompletna kumulativna verzija od 10% do 80%.
 
 ## Brzo pokretanje (Windows PowerShell + Docker Desktop)
 
@@ -36,7 +36,7 @@ docker compose ps
 - Mailpit: http://localhost:8025 (opciono promeni MAILPIT_PORT u .env ako je port zauzet)
 
 Četiri glavne komponente ostaju iste (Client, Engine, PostgreSQL, Redis).
-Engine sada ima dodatni nezavisni proces `email_worker`. Mailpit je lokalni
+Engine ima nezavisne procese `email_worker`, `weather_worker` i `report_worker`. Mailpit je lokalni
 razvojni SMTP servis, samo za proveru sadržaja mejlova bez stvarnog slanja.
 
 Nove tabele `trails`, `trail_images`, `trail_ratings`, `trail_favorites`,
@@ -108,7 +108,7 @@ Admin ruta dodatno proverava aktuelnu ulogu u SQL bazi, ne samo u React-u.
 - `engine/app/repositories/`: pristup SQL bazi.
 - `engine/app/services/`: validacija, autentifikacija, profili, zahtevi.
 - `engine/app/blueprints/`: REST i Socket.IO.
-- `engine/app/workers/email_worker.py`: proces redno obrađuje SQL outbox.
+- `engine/app/workers/`: odvojeni procesi za SMTP outbox, proveru vremena i PDF poslove.
 - `engine/app/commands.py`: Flask CLI za kreiranje administratora.
 - `client/src/components/`: React komponente za prijavu, profil i administraciju.
 - `client/src/services/`: HTTP komunikacija.
@@ -125,9 +125,9 @@ ne privatne podatke; REST administrativni pristup i dalje proverava JWT.
 
 ## Testiranje
 ```powershell
-docker compose stop email_worker
+docker compose stop email_worker weather_worker report_worker
 docker compose exec engine python -m unittest discover -s tests -v
-docker compose start email_worker
+docker compose start email_worker weather_worker report_worker
 docker compose exec client npm run build
 docker compose logs email_worker --tail 50
 ```
@@ -236,7 +236,7 @@ all, mine ili favorites.
   raste. Stari ključevi ističu sami. Ako invalidacija ne uspe, prethodni
   zapis svakako ističe po TTL-u. Pristup Redis-u u autentifikaciji i dalje je
   obavezan, a sam keš može koristiti SQL fallback.
-- Top autori su dodati u etapi 60%. Prognoza i circuit breaker dolaze kasnije.
+- Top autori su dodati u etapi 60%, a vremenski keš i circuit breaker u etapi 70%.
 
 Slike se validiraju i konvertuju u JPEG do 1600 px, čuvaju u bazi i dohvataju
 uz JWT. Korisničke profilne slike ostaju do 512 px. Maksimalan ulazni fajl je 5 MB.
@@ -244,8 +244,8 @@ uz JWT. Korisničke profilne slike ostaju do 512 px. Maksimalan ulazni fajl je 5
 ### Testovi
 
 Dodati su testovi staza, privilegija, validacije, interakcija, brisanja
-povezanih podataka i keširanja. Ukupno 16 automatizovanih testova.
-Pokretati na razvojnoj bazi, uz zaustavljen email_worker (vidi komande iznad).
+povezanih podataka i keširanja. Ove etape su uvele 16 automatizovanih testova; kompletna verzija od 80% ima 34 testa.
+Pokretati na razvojnoj bazi, uz zaustavljena sva tri worker procesa (vidi komande iznad).
  
 ## Etapa 6 (60%) — dnevnik, praćenje i autori
 
@@ -317,8 +317,145 @@ Automatizovani testovi pokrivaju prethodne etape i nove aktivnosti, prava
 pristupa, rekord, praćenje, izolaciju Socket.IO obaveštenja, keš i kaskadno
 brisanje. Na razvojnoj bazi pokreni testove prema uputstvu iznad.
 
-## Sledeće (70% i dalje)
 
-Prognoza, circuit breaker, upozorenja o nevremenu i PDF izveštaji ostaju za
-sledeće etape. Procenat predstavlja etapu razvoja, uz proveru kriterijuma
-predmeta na odbrani.
+
+## Etapa 7 (70%) - uslovi na vrhu
+
+Na stranici staze postoji poseban blok „Uslovi na vrhu“. Prikazuje trenutnu
+temperaturu, vetar, udare, padavine i vidljivost, plus dnevnu prognozu za tri
+naredna UTC datuma. Engine poziva Open-Meteo za koordinate vrha. Klijent
+poziva isključivo Engine. Izvor i vreme preuzimanja su prikazani u interfejsu.
+
+API dokumentacija se nalazi na https://open-meteo.com/en/docs . Podaci su
+model prognoze za okolinu koordinata. Prikazana nadmorska visina modela
+može odstupati od stvarnog vrha. Za studentski razvoj koristi se javni API.
+
+### Vremenski keš i circuit breaker
+
+- Ključevi počinju sa `weather:v1:<lat>:<lon>`. Koordinate su zaokružene na
+  dve decimale, pa staze sa istim vrhom dele keš. TTL sveže kopije je 1800 s,
+  rezervne 21600 s. JSON odgovor navodi `source`, `stale`, `fetched_at` i starost.
+- Novi podaci se preuzimaju po isteku TTL-a. Dugme „Osveži prognozu“ ponavlja
+  zahtev Engine-u uz istu politiku keširanja.
+- Izmena koordinata staze uklanja svežu i rezervnu kopiju starih i novih
+  koordinata. Ostale izmene staze ne invalidiraju prognozu.
+- `weather:v1:breaker` je Redis hash sa TTL-om 24 h i stanjem CLOSED, OPEN ili
+  HALF_OPEN. Zajednički je svim Engine procesima i vremenskom worker-u.
+- Timeout poziva je 6 s. Pet uzastopnih grešaka otvara breaker na 60 s.
+  Nakon pauze jedan proces dobija probni poziv. Uspeh zatvara breaker,
+  neuspeh ga otvara ponovo. Kratka dozvola za probni poziv ističe ako proces stane.
+- Lua operacije menjaju stanje atomarno. Broj generacije sprečava da zakašnjeli
+  odgovor ranijeg poziva zatvori novootvoreni breaker.
+- Dok je API nedostupan koristi se rezervna kopija, jasno označena u UI-ju.
+  Ako nema kopije, samo vremenski endpoint vraća 503 i Retry-After. Detalji
+  staze, komentari i dnevnik imaju odvojene zahteve.
+- Po jednom vrhu radi jedan zahtev za osvežavanje. Ostali kratko dobijaju
+  rezervu ili informaciju da je osvežavanje u toku.
+
+### Upozorenja o vremenu
+
+`weather_worker` je zaseban proces istog Engine projekta. Podrazumevano na
+svakih 1800 s proverava samo staze koje imaju pratioce, koristi isti keš i
+isti circuit breaker, i posmatra satnu prognozu za naredna 24 sata.
+
+Konfiguracioni pragovi su zajednički za sve staze.
+
+| Promenljiva | Podrazumevano | Značenje |
+|---|---|---|
+| WEATHER_TIMEOUT_SECONDS | 6 | Timeout HTTP poziva |
+| WEATHER_CACHE_TTL | 1800 | Sveža kopija, sekunde |
+| WEATHER_BACKUP_TTL | 21600 | Rezervna kopija, sekunde |
+| WEATHER_FAILURE_THRESHOLD | 5 | Uzastopne greške pre otvaranja |
+| WEATHER_BREAK_SECONDS | 60 | Pauza otvorenog breaker-a |
+| WEATHER_CHECK_INTERVAL_SECONDS | 1800 | Pauza između ciklusa provere |
+| WEATHER_WIND_KMH | 60 | Upozorenje kada vetar ili udari pređu prag |
+| WEATHER_RAIN_HOURLY_MM | 10 | Upozorenje od ove količine u jednom satu |
+| WEATHER_RAIN_24H_MM | 30 | Upozorenje od ove količine tokom naredna 24 h |
+
+Grmljavina se prepoznaje iz WMO kodova 95, 96, 97 i 99. Upozorenja se čuvaju
+u SQL bazi i preko Redis pub/sub šalju se signalima privatnim Socket.IO
+sobama pratilaca. Posle ponovnog povezivanja klijent učitava sačuvana obaveštenja.
+Rezervna prognoza se preskače u proveri upozorenja.
+
+Isti događaj je ista staza, zaokružene koordinate, vrsta nevremena i UTC datum.
+Za istu vrstu upozorenja u jednom danu šalje se jedna poruka. Redis ključ
+sprečava duplikate 48 h, a jedinstveno SQL ograničenje čuva zaštitu i posle
+ponovnog pokretanja ili gubitka Redis ključa. Obaveštenja i događaj se upisuju
+u jednoj transakciji. Pri prekidu između SQL upisa i WebSocket signala poruka
+ostaje u listi i učitava se pri osvežavanju ili ponovnom povezivanju.
+
+Za ručnu proveru jednog ciklusa iz PowerShell-a pokreni sledeću komandu.
+
+```powershell
+docker compose exec weather_worker python -m app.workers.weather_worker --once
+docker compose logs weather_worker --tail 30
+```
+
+## Etapa 8 (80%) - administratorski PDF izveštaj
+
+Administracija prikazuje broj planinara, autora, ukupno korisnika iz te dve
+uloge, broj staza i ukupan broj prelazaka. Dugme „Generiši PDF izveštaj“
+upisuje posao u SQL red i odmah vraća odgovor 202. Panel prati status,
+a kada je izveštaj spreman omogućava njegovo preuzimanje uz JWT.
+
+`report_worker` obrađuje poslove u zasebnom procesu, van HTTP zahteva. PDF
+sadrži traženu statistiku, Top 5 autora i najposećeniji planinski masiv.
+Statistika za jedan PDF čita se iz jednog PostgreSQL repeatable-read snimka.
+Generisani fajl se čuva u bazi, pa nije vezan za lokalni disk kontejnera.
+Font za srpska slova je uključen u projekat zajedno sa licencom.
+
+Posao ima statuse PENDING, PROCESSING, DONE i FAILED. Worker preuzima posao
+uz SQL zaključavanje SKIP LOCKED i vremenski ograničenu dozvolu. Ako proces
+stane, drugi worker može preuzeti posao posle 120 s. Obrada ima do tri pokušaja.
+Posle poslednjeg neuspeha status je FAILED i administrator može napraviti
+novi zahtev. Dok je njegov posao u obradi, ponovljeni zahtev vraća isti posao.
+Svaki administrator pristupa svojim generisanim izveštajima.
+
+Prosek autora računa se preko svih ocena njegovih staza. Najposećeniji masiv
+ima najviše zapisa u dnevnicima, uključujući ponovljene prelaske. Nazivi masiva
+se porede bez razlike u velikim slovima i okolnim razmacima. Kod jednakog broja
+prelazaka bira se prvi masiv po abecedi. Administratori se izuzimaju iz ukupnog
+broja korisnika. Ove odluke su navedene i u PDF-u.
+
+Nove tabele `weather_alerts` i `report_jobs` kreiraju se kroz `init-db` pri
+pokretanju. Tabele iz 60% ostaju sačuvane. Sve nove promenljive imaju
+podrazumevane vrednosti, pa nije potrebno menjati postojeći `.env`.
+
+### Novi endpointovi
+
+| Metod | Putanja | Pristup i rezultat |
+|---|---|---|
+| GET | /api/trails/{id}/weather | Prijavljen korisnik, prognoza ili 503 |
+| GET | /api/admin/weather/status | Admin, breaker i poslednja provera |
+| GET | /api/admin/statistics | Admin, tekuća statistika |
+| POST | /api/admin/reports | Admin, započinje PDF posao ili vraća aktivni |
+| GET | /api/admin/reports | Admin, sopstveni poslovi, limit i offset |
+| GET | /api/admin/reports/{uuid} | Admin, status sopstvenog posla |
+| GET | /api/admin/reports/{uuid}/download | Admin, PDF nakon završetka |
+
+### Provera novih funkcija
+
+1. Pokreni projekat i otvori postojeću stazu. Proveri „Uslovi na vrhu“ i
+   prikaz tri naredna datuma. Ponovljeni zahtev koristi keš.
+2. Klikni „Prati stazu“. Pokreni jedan ciklus weather worker-a. Poruka se
+   kreira samo ako stvarna prognoza pređe pragove. Za stabilnu proveru
+   grmljavine, duplikata i prekida servisa koristi automatizovane testove.
+3. Uloguj administratora i otvori „Statistika i PDF izveštaji“. Generiši PDF,
+   sačekaj status „Spreman“, pa ga preuzmi.
+4. U PDF-u proveri Top 5 autora, najposećeniji masiv i ukupan broj prelazaka.
+   Izveštaj zadržava podatke iz trenutka generisanja.
+5. Administratorski detalji prikazuju stanje breaker-a i poslednju završenu
+   proveru upozorenja.
+
+Automatizovani testovi koriste stvarni PostgreSQL i Redis, a vremenske
+odgovore zamenjuju kontrolisanim podacima. Pokrivaju keš, rezervu, otvaranje,
+probni poziv i oporavak breaker-a, deduplikaciju upozorenja, izolaciju privatnih
+Socket.IO soba, administratorska prava i ponavljanje PDF poslova. Kompletna
+verzija ima 34 testa. Pre pokretanja testova zaustavi sva tri worker procesa
+komandama iz odeljka „Testiranje“, kako ne bi preuzeli testne poslove.
+
+## Preostale etape
+
+Etape 90% i 100% su namenjene pripremi demonstracionih podataka, dodatnoj
+proveri rada na više računara, završnoj obradi interfejsa i dokumentaciji za
+odbranu. Procenat označava etapu razvoja i ne predstavlja zvaničan broj bodova.

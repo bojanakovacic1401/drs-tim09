@@ -67,3 +67,9 @@ main { max-width: 1060px; margin: 4vh auto; }
   border-radius: 8px;
   margin: 0.5rem 0;
 }
+
+.forecast-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.forecast-days article { padding: 14px; border: 1px solid #d7e1d7; border-radius: 8px; background: white; }
+.weather-warning { padding: 12px; margin: 12px 0; background: #fff3da; border: 1px solid #e0c58c; border-radius: 8px; color: #6b4c11; }
+.weather-panel h3 { margin: 0; }
+.tabs { flex-wrap: wrap; }

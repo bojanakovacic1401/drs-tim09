@@ -39,6 +39,15 @@ services:
       CLIENT_ORIGINS: ${CLIENT_ORIGINS}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
       JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-60}
+      WEATHER_TIMEOUT_SECONDS: ${WEATHER_TIMEOUT_SECONDS:-6}
+      WEATHER_CACHE_TTL: ${WEATHER_CACHE_TTL:-1800}
+      WEATHER_BACKUP_TTL: ${WEATHER_BACKUP_TTL:-21600}
+      WEATHER_FAILURE_THRESHOLD: ${WEATHER_FAILURE_THRESHOLD:-5}
+      WEATHER_BREAK_SECONDS: ${WEATHER_BREAK_SECONDS:-60}
+      WEATHER_CHECK_INTERVAL_SECONDS: ${WEATHER_CHECK_INTERVAL_SECONDS:-1800}
+      WEATHER_WIND_KMH: ${WEATHER_WIND_KMH:-60}
+      WEATHER_RAIN_HOURLY_MM: ${WEATHER_RAIN_HOURLY_MM:-10}
+      WEATHER_RAIN_24H_MM: ${WEATHER_RAIN_24H_MM:-30}
     depends_on:
       database:
         condition: service_healthy
@@ -77,6 +86,24 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+    restart: unless-stopped
+  weather_worker:
+    build: ./engine
+    command: ["python", "-m", "app.workers.weather_worker"]
+    environment:
+      <<: *engine_environment
+    depends_on:
+      engine:
+        condition: service_healthy
+    restart: unless-stopped
+  report_worker:
+    build: ./engine
+    command: ["python", "-m", "app.workers.report_worker"]
+    environment:
+      <<: *engine_environment
+    depends_on:
+      engine:
+        condition: service_healthy
     restart: unless-stopped
   client:
     build: ./client
