@@ -14,6 +14,8 @@ const tokenKey = 'hiking_access_token';
 
 export default function AuthPanel() {
   const [externalTrail, setExternalTrail] = useState(null);
+  const [page, setPage] = useState('trails');
+  const [unread, setUnread] = useState(0);
   const [mode, setMode] = useState('login');
   const [token, setToken] = useState(() => sessionStorage.getItem(tokenKey));
   const [user, setUser] = useState(null);
@@ -26,6 +28,8 @@ export default function AuthPanel() {
     setToken(null);
     setUser(null);
     setExternalTrail(null);
+    setPage('trails');
+    setUnread(0);
   }, []);
 
   useEffect(() => {
@@ -84,18 +88,32 @@ export default function AuthPanel() {
     } finally { setBusy(false); }
   }
 
-  return <section>
+  function openTrail(id) {
+    setExternalTrail({id});
+    setPage('trails');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  return <section className={user ? 'auth-shell' : 'auth-card'}>
     {user ? <>
-      <h2>Dobro došli, {user.first_name}!</h2>
-      <p>{user.email} · {({HIKER: 'Planinar', AUTHOR: 'Autor', ADMIN: 'Administrator'})[user.role]}</p>
-      <button disabled={busy} onClick={signOut}>Odjavi se</button>
-      <TrailPanel token={token} user={user} onExpired={clearSession} externalTrail={externalTrail}/>
-      <ActivityHub token={token} user={user} onExpired={clearSession} onOpenTrail={id => {
-        setExternalTrail({id});
-        document.getElementById('trails')?.scrollIntoView({ behavior: 'smooth' });
-      }}/>
-      <ProfilePanel user={user} token={token} onUpdate={updateUser} onRefresh={refreshUser} onExpired={clearSession}/>
-      {user.role === 'ADMIN' && <AdminPanel token={token} onExpired={clearSession}/>}
+      <div className="account-bar">
+        <div className="account-summary"><div className="avatar placeholder" aria-hidden="true">{user.first_name[0]}{user.last_name[0]}</div>
+          <div><h2>Zdravo, {user.first_name}</h2><p>{user.email} <span className="role-pill">{({HIKER:'Planinar',AUTHOR:'Autor',ADMIN:'Administrator'})[user.role]}</span></p></div>
+        </div>
+        <button className="secondary compact" disabled={busy} onClick={signOut}>Odjavi se</button>
+      </div>
+      <nav className="main-nav" aria-label="Glavna navigacija">
+        {Object.entries({trails:'Staze', activity:'Aktivnosti', profile:'Moj profil', admin:'Administracija'})
+          .filter(([key]) => key !== 'admin' || user.role === 'ADMIN').map(([key,label]) =>
+            <button key={key} className={page===key ? 'active' : 'secondary'} aria-current={page===key ? 'page' : undefined}
+              onClick={() => {setPage(key); if(key==='trails') setExternalTrail(null);}}>
+              {label}{key==='activity' && unread>0 && <span className="count-pill">{unread}</span>}
+            </button>)}
+      </nav>
+      {page==='trails' && <TrailPanel token={token} user={user} onExpired={clearSession} externalTrail={externalTrail}/>}
+      <div hidden={page!=='activity'}><ActivityHub token={token} user={user} onExpired={clearSession} onOpenTrail={openTrail} onUnread={setUnread} active={page==='activity'}/></div>
+      {page==='profile' && <ProfilePanel user={user} token={token} onUpdate={updateUser} onRefresh={refreshUser} onExpired={clearSession}/>}
+      {user.role==='ADMIN' && page==='admin' && <AdminPanel token={token} onExpired={clearSession}/>}
     </> : token ? <>
       <p>Provera postojeće sesije...</p>
       <button disabled={busy} onClick={signOut}>Odjavi se</button>

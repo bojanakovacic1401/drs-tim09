@@ -24,12 +24,15 @@ export default function App() {
 
   return (
     <main>
-      <p className="eyebrow">DRS 2026/2027 · Etapa 8</p>
-      <h1>Planinarske staze i usponi</h1>
-      <p>Pronađi svoju sledeću planinarsku stazu.</p>
+      <header className="site-header">
+        <div className="brand-mark" aria-hidden="true"><svg viewBox="0 0 60 48" fill="none"><path d="M4 41 23 8 42 41M26 41 40 17 56 41" stroke="currentColor" strokeWidth="4" strokeLinejoin="round"/><path d="m16 20 7 6 7-6" stroke="currentColor" strokeWidth="3"/></svg></div>
+        <div><p className="eyebrow">ISTRAŽI · ZABELEŽI · PODELI</p>
+          <h1>Planinarske staze i usponi</h1>
+          <p className="header-copy">Pronađi novu rutu i sačuvaj priče sa svojih uspona.</p></div>
+      </header>
       <AuthPanel />
-      <section>
-        <h2>Status sistema</h2>
+      <details className="system-status">
+        <summary>Status sistema</summary>
         <div className="status"><span>Client</span><strong className="up">Dostupan</strong></div>
         {Object.entries({ engine: 'Engine', database: 'PostgreSQL', redis: 'Redis' }).map(([key, name]) => {
           const state = health?.components?.[key];
@@ -37,7 +40,8 @@ export default function App() {
         })}
         {error && <p role="alert">{error}</p>}
         <button disabled={loading} onClick={refresh}>{loading ? 'Provera...' : 'Proveri ponovo'}</button>
-      </section>
+      </details>
+      <footer className="site-footer">DRS 2026/2027 · Planinarske staze · Etapa 90%</footer>
     </main>
   );
 }

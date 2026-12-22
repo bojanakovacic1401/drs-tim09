@@ -33,7 +33,7 @@ def create_app(test_config=None):
     from app.blueprints.admin.routes import admin_bp
     from app.blueprints.admin.socket_events import register_socket_events
     from app.services.auth_service import AuthError
-    from app.commands import create_admin
+    from app.commands import create_admin, seed_demo_command
     app.register_blueprint(users_bp, url_prefix='/api/users')
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
     from app.blueprints.trails.routes import trails_bp
@@ -44,6 +44,7 @@ def create_app(test_config=None):
     app.register_blueprint(platform_bp, url_prefix='/api')
     register_socket_events()
     app.cli.add_command(create_admin)
+    app.cli.add_command(seed_demo_command)
     app.config['MAX_CONTENT_LENGTH'] = 6 * 1024 * 1024
 
     @app.errorhandler(ValueError)

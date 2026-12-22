@@ -32,3 +32,20 @@ def create_admin(email, password):
         db.session.rollback()
         raise click.ClickException('Email je zauzet.') from None
     click.echo(f'Administrator {email} je kreiran.')
+
+
+@click.command('seed-demo')
+@click.option('--password', prompt=True, hide_input=True, confirmation_prompt=True)
+@with_appcontext
+def seed_demo_command(password):
+    """Add optional demonstration accounts and trails once, without overwriting existing data."""
+    from app.services.demo_service import seed_demo
+    try:
+        summary, created = seed_demo(password)
+    except ValueError as exc:
+        db.session.rollback()
+        raise click.ClickException(str(exc)) from None
+    click.echo('Demo podaci su kreirani.' if created else 'Demo podaci su već kreirani. Postojeći podaci i lozinke su sačuvani.')
+    for account in summary['accounts']:
+        click.echo(f"{account['role']:6} {account['email']}")
+    click.echo(f"Staze {summary['trails']}, prelasci {summary['completions']}, ocene {summary['ratings']}.")

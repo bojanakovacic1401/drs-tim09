@@ -17,7 +17,7 @@ export default function ReportsPanel({ token, onExpired }) {
     const timer = setInterval(reload, 2500);
     return () => clearInterval(timer);
   }, [pending, reload]);
-  return <div className="subsection">
+  return <div className="subsection" role="region" aria-label="Statistika i izveštaji">
     <h3>Statistika i PDF izveštaji</h3>
     {loading && <p>Osvežavanje podataka…</p>}
     {data && <>

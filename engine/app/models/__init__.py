@@ -8,3 +8,4 @@ from app.models.activity import Completion, CompletionImage, Follow, Notificatio
 
 from app.models.weather_alert import WeatherAlert
 from app.models.report_job import ReportJob
+from app.models.demo_dataset import DemoDataset

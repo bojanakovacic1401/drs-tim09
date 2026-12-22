@@ -38,7 +38,7 @@ function Journal({ token, onExpired, onOpenTrail }) {
   </div>;
 }
 
-function Notifications({ token, onExpired, onOpenTrail, onUnread }) {
+function Notifications({ token, onExpired, onOpenTrail, onUnread, active = true }) {
   const [offset, setOffset] = useState(0);
   const [connected, setConnected] = useState(false);
   const load = useCallback(() => notifications(token, offset), [token, offset]);
@@ -79,9 +79,10 @@ function Notifications({ token, onExpired, onOpenTrail, onUnread }) {
   </div>;
 }
 
-export default function ActivityHub({ token, user, onExpired, onOpenTrail }) {
+export default function ActivityHub({ token, user, onExpired, onOpenTrail, onUnread, active = true }) {
   const [tab, setTab] = useState('notifications');
   const [unread, setUnread] = useState(0);
+  useEffect(() => { onUnread?.(unread); }, [unread, onUnread]);
   return <div className="workspace">
     <h2>Aktivnosti i autori</h2>
     <nav className="tabs">
@@ -90,7 +91,7 @@ export default function ActivityHub({ token, user, onExpired, onOpenTrail }) {
           <button key={key} className={tab === key ? '' : 'secondary'} onClick={() => setTab(key)}>{label}{key === 'notifications' && unread > 0 ? ` (${unread})` : ''}</button>)}
     </nav>
     <div hidden={tab !== 'notifications'}><Notifications token={token} onExpired={onExpired} onOpenTrail={onOpenTrail} onUnread={setUnread}/></div>
-    {tab === 'journal' && <Journal token={token} onExpired={onExpired} onOpenTrail={onOpenTrail}/>}
-    {tab === 'authors' && <AuthorDirectory token={token} onExpired={onExpired} onOpenTrail={onOpenTrail}/>}
+    {active && tab === 'journal' && <Journal token={token} onExpired={onExpired} onOpenTrail={onOpenTrail}/>}
+    {active && tab === 'authors' && <AuthorDirectory token={token} onExpired={onExpired} onOpenTrail={onOpenTrail}/>}
   </div>;
 }
