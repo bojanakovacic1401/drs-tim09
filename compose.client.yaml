@@ -1,0 +1,9 @@
+# Client on a second computer. ENGINE_UPSTREAM is the first computer's IP:port.
+services:
+  client:
+    build: ./client
+    environment:
+      ENGINE_UPSTREAM: ${ENGINE_UPSTREAM:?Set ENGINE_UPSTREAM to the Engine computer IP and port}
+    ports:
+      - "${CLIENT_BIND_ADDRESS:-0.0.0.0}:${CLIENT_PORT:-5173}:80"
+    restart: unless-stopped

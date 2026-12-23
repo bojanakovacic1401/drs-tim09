@@ -1,13 +1,13 @@
 # Planinarske staze i usponi
 
-DRS 2026/2027, etapa 90%. Kumulativna verzija sa svim funkcijama
+DRS 2026/2027, etapa 95%. Kumulativna verzija sa svim funkcijama
 prethodnih etapa. Procenat predstavlja plan razvoja, ne zvaničan broj poena.
 
 ## Pokretanje
 
 Potreban je Docker Desktop sa uključenim Linux kontejnerima.
 Kopiraj sadržaj novog projekta preko prethodne verzije i sačuvaj svoj `.git`
-i postojeći `.env`. Ova verzija nadograđuje prethodnu etapu od 80%.
+i postojeći `.env`. Ova verzija nadograđuje prethodnu etapu od 90%.
 
 Ako pokrećeš prvi put, u PowerShell-u iz foldera projekta izvrši sledeće.
 
@@ -93,14 +93,26 @@ Veza za obaveštenja ostaje aktivna i dok korisnik pregleda druge odeljke.
 
 ## Arhitektura i konfiguracija
 
-Postoje četiri logičke komponente: Client, Engine, PostgreSQL i Redis.
-Client koristi React i Vite razvojni server na portu 5173. Vite prosleđuje
-API i Socket.IO zahteve Engine-u. Engine koristi Flask-SocketIO, a
-`email_worker`, `weather_worker` i `report_worker` se izvršavaju kao
-zasebni procesi. Redis prenosi signale, a Mailpit je lokalni SMTP inbox.
+Postoje četiri logičke komponente, Client, Engine, PostgreSQL i Redis.
+Client u Docker-u servira izgrađeni React preko Nginx-a. On prosleđuje
+`/api/` i `/socket.io/` Engine-u. Engine koristi Gunicorn sa jednim procesom
+i 20 niti, uz Flask-SocketIO u threading režimu. Zasebni Engine procesi su
+`email_worker`, `weather_worker` i `report_worker`. Redis prenosi Socket.IO
+signale između procesa. Mailpit služi kao lokalni razvojni SMTP inbox.
 
-Ova etapa zadržava Compose konfiguraciju iz 80%. Za odvojeni Client na
-drugom računaru i Nginx/Gunicorn predviđena je naredna etapa.
+| Promenljiva | Podrazumevano | Namena |
+|---|---|---|
+| CLIENT_PORT | 5173 | Port aplikacije na hostu |
+| CLIENT_BIND_ADDRESS | 0.0.0.0 | Adresa na kojoj je dostupan klijent |
+| ENGINE_PORT | 5000 | Port Engine-a na hostu |
+| ENGINE_BIND_ADDRESS | 127.0.0.1 | Bind Engine-a, za odvojen Client koristi 0.0.0.0 |
+| CLIENT_ORIGINS | localhost i 127.0.0.1 na 5173 | Tačne dozvoljene adrese klijenta |
+| POSTGRES_PORT | 5434 | Lokalni port PostgreSQL-a |
+| REDIS_PORT | 6380 | Lokalni port Redis-a |
+| MAILPIT_PORT | 8025 | Lokalni testni inbox |
+
+Pri promeni portova klijenta uskladi CLIENT_ORIGINS. Za rad na dva računara
+prati [uputstvo za mrežu](docs/MREZA.md).
 
 Prognozu preuzima isključivo Engine sa Open-Meteo servisa. Potreban je
 internet na računaru koji izvršava Engine i vremenski worker. API ključ
@@ -141,11 +153,13 @@ docker compose start email_worker weather_worker report_worker
 Ako su demo podaci već uneti, tri testa unosa demo podataka se preskaču i
 čuvaju ih. Za punu proveru svih 37 testova koristi posebnu praznu razvojnu bazu.
 
-Za razvoj React klijenta koristi `npm.cmd ci` i `npm.cmd run dev` iz
-direktorijuma client.
+Nginx kontejner sadrži već izgrađen klijent. Za njegovu ponovnu izgradnju
+koristi `docker compose build client`. Lokalno se React i dalje razvija
+komandama `npm.cmd ci` i `npm.cmd run dev` iz direktorijuma client.
 
 ## Dokumentacija i provera
 
+- [Rad u mreži i na dva računara](docs/MREZA.md)
 - [Rezultati izvršenih provera](VERIFICATION.md)
 
 Za logove i stanje procesa koristi sledeće komande.
@@ -171,5 +185,4 @@ sa TLS-om ostaje opciona deployment aktivnost iz specifikacije.
 
 ## Naredne etape
 
-95% donosi Nginx, Gunicorn i konfiguraciju za odvojeni Client i Engine.
-100% dodaje završne API/browser scenarije i dokumentaciju za odbranu.
+100% dodaje završne API/browser scenarije, API dokumentaciju i scenario odbrane.

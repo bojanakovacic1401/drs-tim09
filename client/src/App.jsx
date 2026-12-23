@@ -41,7 +41,7 @@ export default function App() {
         {error && <p role="alert">{error}</p>}
         <button disabled={loading} onClick={refresh}>{loading ? 'Provera...' : 'Proveri ponovo'}</button>
       </details>
-      <footer className="site-footer">DRS 2026/2027 · Planinarske staze · Etapa 90%</footer>
+      <footer className="site-footer">DRS 2026/2027 · Planinarske staze · Etapa 95%</footer>
     </main>
   );
 }
